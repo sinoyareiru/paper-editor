@@ -1,0 +1,46 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#ffffff">
+<title>電子ペーパー編集</title><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon.png">
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:18px 16px 48px;max-width:540px;color:#4c545e;background:white;font:15px/1.55 system-ui,sans-serif}
+header,.line,label{display:flex;align-items:center;justify-content:space-between;gap:8px}header{padding-bottom:14px;border-bottom:1px solid #e6ecea}
+h1{font-size:17px;margin:0;display:flex;align-items:center;gap:9px}h1:before{content:'';width:20px;height:20px;border:5px solid #78a397;border-radius:9px;box-shadow:inset 0 0 0 3px white;background:#4c545e}
+button,select,a{font:inherit;color:inherit;border:0;border-radius:13px;padding:10px 12px;background:#edf4f2;text-decoration:none;cursor:pointer;font-weight:600;font-size:14px}
+button:active{opacity:.65}.primary{background:#4c545e;color:white;width:100%;padding:14px;font-size:16px;margin:9px 0}
+#stage{margin:15px auto 10px;background:#edf4f2;border-radius:24px;text-align:center;padding:14px;position:relative}
+canvas{width:min(100%,33vh,300px);height:auto;display:block;margin:auto;touch-action:none;box-shadow:0 4px 16px #4c545e20;cursor:move}
+#pick{display:block;margin:auto;width:100%;padding:30px 0;background:transparent}
+#pick svg{display:block;margin:0 auto 18px;width:142px}
+small{font-size:12px;font-weight:400;display:block;margin:5px 0}
+label{height:42px;font-size:14px}input[type=range]{flex:1;min-width:50px;accent-color:#78a397;height:32px}output{width:48px;text-align:right;font-variant-numeric:tabular-nums}
+select{max-width:62%;background:white;border:1px solid #dce5e3;font-size:16px}
+[hidden]{display:none!important}h2{font-size:17px;margin:18px 0 9px}p{margin:8px 0}
+dialog{color:inherit;border:none;border-radius:22px;width:min(94%,450px);max-height:90vh;padding:18px}dialog::backdrop{background:#28303777}
+textarea{width:100%;font-size:16px}img{display:block;width:100%;object-fit:contain;image-rendering:pixelated}
+#gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}#gallery button{padding:7px;font-size:12px}#preview{width:145px;margin:auto}
+details{margin:16px 0;font-size:14px}summary{cursor:pointer}#stats{font-size:13px;text-align:center}#notice{font-weight:bold}#clear{background:white;color:#894b44}
+</style>
+<header><h1>電子ペーパー編集</h1><button id="historyBtn">履歴を見る</button></header>
+<input type="file" id="file" accept="image/*" hidden>
+<section id="stage">
+<button id="pick"><svg viewBox="0 0 150 115" aria-hidden="true"><rect x="17" y="13" width="92" height="92" rx="16" fill="#78a397" transform="rotate(-10 63 59)"/><rect x="40" y="11" width="91" height="91" rx="15" fill="white"/><circle cx="102" cy="36" r="11" fill="#78a397"/><path d="M50 83L76 45L92 67L104 54L122 83Z" fill="#4c545e"/><circle cx="127" cy="90" r="19" fill="#78a397"/><path d="M127 80V100M117 90H137" stroke="white" stroke-width="4"/></svg>画像を選ぶ<small>写真・イラスト・ロゴ・QRコードなど</small></button>
+<canvas id="screen" width="240" height="240" hidden></canvas>
+<small id="caption">240 × 240 px　／　6色</small></section>
+<div id="edit" hidden>
+<div class="line"><button id="load">画像変更</button><button id="turn">↻ 90°</button><button id="fit">全体表示</button></div>
+<h2 class="line">仕上がり<select id="mode"><option>写真</option><option>イラスト</option><option>ドット絵</option><option>文字・ロゴ</option><option>QR・白黒</option></select></h2>
+<div id="controls"></div>
+<div class="line"><button id="compare">元画像と比較</button><button id="reset">調整を戻す</button></div>
+<button id="make" class="primary">変換して履歴に保存</button>
+</div>
+<p id="error" role="status"></p>
+<details open id="intro"><summary>使い方</summary><p>画像を選び、枠内を指で動かして切り取ります。余白を入れて全体を残すこともできます。変換後に命令をコピーし、NFC Tools で送信します。</p><small>画像は端末内で処理します。実機の色はプレビューと異なります。</small></details>
+<dialog id="historyBox"><div class="line"><b>変換履歴</b><button onclick="this.closest('dialog').close()">閉じる</button></div><small>このブラウザの最新20件。画像をタップして再送できます。</small><div id="gallery"></div></dialog>
+<dialog id="transfer"><div class="line"><b>転送の準備</b><button onclick="this.closest('dialog').close()">閉じる</button></div>
+<img id="preview" alt="転送画像"><p id="stats"></p><small id="saved"></small>
+<button class="primary" id="copy">転送データをコピー</button><div id="notice" role="status"></div>
+<textarea hidden id="fallback" readonly aria-label="手動コピー"></textarea>
+<div class="line"><a id="txt" download="transfer.txt">TXT保存</a><a id="png" download="preview.png">PNG保存</a><button id="clear">履歴削除</button></div>
+<p>テスト済みの240×240・6色キーホルダー専用。表示を上書きします。</p>
+<ol><li>NFC Tools → 上級者向けNFCコマンド</li><li>Data欄を空にして貼り付け、末尾が F0:D4:85:00:00 か確認</li><li>Send command を押し、明滅が終わるまで位置を固定</li></ol><small>大きいデータの送信上限は未確認です。QRは余白を残して実機で読み取りを確認してください。</small></dialog>
+<script src="codec.js"></script><script src="colors.js"></script><script src="editor.js"></script><script src="history.js"></script>
+</html>
