@@ -1,0 +1,25 @@
+body{padding:6px 12px 10px}
+header{padding:0 0 5px;gap:5px}
+h1{font-size:16px;margin-right:auto}
+button,a,select{padding:8px 10px;touch-action:manipulation;min-height:40px}
+button,canvas{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}
+button:disabled,.paused{opacity:.48}
+button:active,#make,#openNFC{background:#4c545e;color:white}
+.active #stage{margin:5px 0;padding:5px;border-radius:14px}
+.active #caption{display:none}
+canvas{width:clamp(110px,calc(100vh - 452px),305px);width:clamp(110px,calc(100dvh - 452px),305px);max-width:100%;aspect-ratio:1}
+.tools,.modes{gap:5px;margin:5px 0}
+.tools button,.modes select{flex:auto;padding:5px;font-size:14px}
+.modes select{font-size:16px;max-width:55%}
+.row{display:grid;grid-template-columns:1fr 49px 74px 49px;gap:6px;align-items:center;height:45px}
+.row button{font-size:17px;padding:3px}
+.row input{font:600 17px system-ui;width:100%;text-align:center;border:1px solid #dce5e3;border-radius:10px;color:inherit;height:39px}
+.row label{display:flex;justify-content:start;gap:4px}
+#sign{font-size:14px;padding:0 7px}
+#remove{color:#993937;margin:4px 0}
+#gallery [aria-pressed=true]{outline:3px solid #78a397;outline-offset:-3px}
+#preview{margin-top:8px}
+#openNFC{display:block;text-align:center;margin:6px 0}
+#launch{width:22px;height:22px;accent-color:#78a397}
+dialog{max-height:92dvh;overflow:auto}
+.row span{display:flex;align-items:center;gap:4px}.row span label{font-size:14px}
