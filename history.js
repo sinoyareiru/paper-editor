@@ -1,86 +1,67 @@
-// 画像は端末内のIndexedDBに保存。旧版のデータは移行完了まで残す。
-const legacy='epaper.history.v1'
-const database=new Promise((resolve,reject)=>{
- const req=indexedDB.open('paper-editor-v2',1)
- req.onupgradeneeded=()=>req.result.createObjectStore('copies',{keyPath:'time'})
- req.onsuccess=()=>resolve(req.result)
- req.onerror=()=>reject(req.error)
+// 旧版の履歴は移行時にも消さず、以後はIndexedDBで管理する。
+const oldKey='epaper.history.v1'
+const dbReady=new Promise((resolve,reject)=>{
+ const request=indexedDB.open('paper-editor',1)
+ request.onupgradeneeded=()=>request.result.createObjectStore('items')
+ request.onerror=()=>reject(request.error)
+ request.onsuccess=()=>resolve(request.result)
 })
-async function transaction(work){
- const db=await database
+async function transaction(change){
+ const db=await dbReady
  return new Promise((resolve,reject)=>{
-   const tx=db.transaction('copies','readwrite')
-   const store=tx.objectStore('copies'),req=store.getAll()
-   let result
-   req.onsuccess=()=>{
-     try{result=work(store,req.result.reverse())}
-     catch(err){tx.abort();reject(err)}
-   }
-   tx.oncomplete=()=>resolve(result)
-   tx.onabort=()=>reject(tx.error)
+  const tx=db.transaction('items','readwrite'),store=tx.objectStore('items')
+  const req=store.get('history')
+  let list
+  req.onsuccess=()=>{
+   try{
+    list=req.result??JSON.parse(localStorage.getItem(oldKey)||'[]')
+    if(change)list=change(list)
+    if(change||!req.result)store.put(list,'history')
+   }catch{tx.abort()}
+  }
+  tx.oncomplete=()=>resolve(list)
+  tx.onabort=()=>reject(tx.error)
  })
 }
-function updated(rows,item){
- return [item,...rows.filter(r=>r.text!==item.text)].slice(0,20)
-}
-async function migrate(){
- const old=JSON.parse(localStorage.getItem(legacy)||'[]')
- if(!old.length)return
- await transaction((store,rows)=>{
-   const items=[...rows,...old].sort((a,b)=>a.time-b.time).reduce(updated,[])
-   store.clear()
-   for(const item of items)store.put(item)
+function saveCopy(item){
+ return transaction(list=>{
+  const others=list.filter(r=>r.text!==item.text)
+  return [{...item,time:Date.now()},...others].slice(0,20)
  })
- localStorage.removeItem(legacy)
-}
-const ready=migrate().catch(()=>{$('error').textContent='履歴の準備に失敗しました。端末の保存設定を確認してください。'})
-async function record(item){
- await ready
- return transaction((store,rows)=>{
-   const fresh={...item,time:Math.max(Date.now(),(rows[0]?.time||0)+1)}
-   const keep=updated(rows,fresh)
-   for(const r of rows)if(!keep.includes(r))store.delete(r.time)
-   store.put(fresh)
- })
-}
-let choosing=false
-const selected=new Set()
-function selection(){
- $('selectBtn').textContent=choosing?'完了':'選択'
- $('remove').hidden=!choosing
- $('remove').disabled=!selected.size
- $('remove').textContent=selected.size+'件を削除'
 }
 async function gallery(){
- await ready
- const box=$('historyBox')
- choosing=false;selected.clear();selection()
- try{
-   const rows=await transaction((_,rows)=>rows)
-   $('gallery').textContent=rows.length?'':'履歴は空です'
-   for(const item of rows){
-     const b=document.createElement('button'),img=new Image()
-     img.src=item.png
-     b.append(img,new Date(item.time).toLocaleString('ja-JP'))
-     b.onclick=()=>{
-       if(!choosing){box.close();showTransfer(item,true);return}
-       if(selected.has(item.time))selected.delete(item.time)
-       else selected.add(item.time)
-       b.setAttribute('aria-pressed',selected.has(item.time));selection()
-     }
-     $('gallery').append(b)
+ let items
+ try{items=await transaction()}catch{$('error').textContent='履歴を開けません。端末の保存設定を確認してください。';return}
+ const selected=new Set()
+ let selecting=false
+ function render(){
+  $('gallery').textContent=items.length?'':'履歴はまだありません'
+  $('choose').textContent=selecting?'キャンセル':'選択'
+  $('remove').hidden=!selecting
+  $('remove').disabled=!selected.size
+  $('remove').textContent=selected.size+'件を削除'
+  for(const item of items){
+   const b=document.createElement('button'),img=new Image()
+   img.src=item.png
+   b.setAttribute('aria-pressed',selected.has(item.time))
+   b.append(img,(selected.has(item.time)?'✓ ':'')+new Date(item.time).toLocaleString('ja-JP'))
+   b.onclick=()=>{
+    if(!selecting){$('historyBox').close();show(item);return}
+    if(selected.has(item.time))selected.delete(item.time)
+    else selected.add(item.time)
+    render()
    }
-   if(!box.open)box.showModal()
- }catch{alert('履歴を開けませんでした')}
+   $('gallery').append(b)
+  }
+ }
+ $('choose').onclick=()=>{selecting=!selecting;selected.clear();render()}
+ $('remove').onclick=async()=>{
+  if(!confirm(selected.size+'件の画像と編集情報を削除しますか？'))return
+  try{
+   items=await transaction(list=>list.filter(r=>!selected.has(r.time)))
+   selecting=false;selected.clear();render()
+  }catch{alert('削除できませんでした')}
+ }
+ render();$('historyBox').showModal()
 }
 $('historyBtn').onclick=gallery
-$('selectBtn').onclick=()=>{
- choosing=!choosing;selected.clear();selection()
- for(const b of $('gallery').children)b.removeAttribute('aria-pressed')
-}
-$('remove').onclick=async()=>{
- if(!selected.size||!confirm(selected.size+'件の画像と編集データを削除しますか？'))return
- const ids=[...selected]
- try{await transaction(store=>ids.forEach(id=>store.delete(id)));gallery()}
- catch{alert('削除できませんでした')}
-}

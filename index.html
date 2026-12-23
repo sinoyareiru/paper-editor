@@ -18,36 +18,50 @@ dialog{color:inherit;border:none;border-radius:22px;width:min(94%,450px);max-hei
 textarea{width:100%;font-size:16px}img{display:block;width:100%;object-fit:contain;image-rendering:pixelated}
 #gallery{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}#gallery button{padding:7px;font-size:12px}#preview{width:145px;margin:auto}
 details{margin:16px 0;font-size:14px}summary{cursor:pointer}#stats{font-size:13px;text-align:center}#notice{font-weight:bold}#clear{background:white;color:#894b44}
-</style><link rel="stylesheet" href="mobile.css">
-<header><h1>電子ペーパー編集</h1><button id="historyBtn">履歴</button><button onclick="document.getElementById('prefs').showModal()">設定</button></header>
-<input type="file" id="file" accept="image/*" hidden>
-<section id="stage">
-<button id="pick"><svg viewBox="0 0 150 115" aria-hidden="true"><rect x="17" y="13" width="92" height="92" rx="16" fill="#78a397" transform="rotate(-10 63 59)"/><rect x="40" y="11" width="91" height="91" rx="15" fill="white"/><circle cx="102" cy="36" r="11" fill="#78a397"/><path d="M50 83L76 45L92 67L104 54L122 83Z" fill="#4c545e"/><circle cx="127" cy="90" r="19" fill="#78a397"/><path d="M127 80V100M117 90H137" stroke="white" stroke-width="4"/></svg>画像を選ぶ<small>写真・イラスト・ロゴ・QRコードなど</small></button>
-<canvas id="screen" width="240" height="240" hidden></canvas>
-<small id="caption">240 × 240 px　／　6色</small></section>
+</style>
+<style>
+body{padding:5px 12px 10px;--h:clamp(36px,5.45dvh,45px)}
+button,select,a{touch-action:manipulation;-webkit-touch-callout:none;user-select:none;padding:7px 10px;min-height:var(--h)}
+button:disabled,input:disabled{opacity:.42}
+header{padding:0 0 4px}h1{font-size:15px}h1:before{width:15px;height:15px}
+#stage{margin:5px auto;padding:0;border-radius:15px;overflow:hidden}
+canvas{width:min(100%,max(160px,calc(100dvh - 9 * var(--h) - 65px)));image-rendering:pixelated}
+#pick{padding:12vh 0}
+#edit .line{gap:5px;margin:4px 0}#edit button{flex:1;padding:4px;font-size:13px}
+#edit select{padding:3px;font-size:16px}
+#controls>div{display:grid;grid-template-columns:1fr 24px 50px 76px 50px;align-items:center;height:var(--h);border-top:1px solid #edf4f2}
+#controls button{font-size:17px;min-height:calc(var(--h) - 4px);touch-action:none}
+input:not([type=checkbox]){font:600 16px system-ui;width:100%;text-align:center;border:0;background:white;color:inherit}
+#edit .primary{font-size:16px;padding:7px;margin:4px 0}
+#compare{touch-action:none}#edit #minus{font-size:15px;padding:0;background:white}
+dialog{padding:15px}#gallery button[aria-pressed=true]{outline:3px solid #78a397}
+#gallery{margin:10px 3px}#remove{color:#912e30}#settings label{height:auto;margin:18px 0}
+#status{color:#365d55}#stats{margin:6px 0}#gallery img{border-radius:8px}
+</style>
+<header><h1>電子ペーパー編集</h1><button id="historyBtn">履歴</button><button id="prefs">設定</button></header>
+<section id="stage"><button id="pick"><img src="icon.png" style="width:105px;margin:0 auto 22px;border-radius:25px" alt="">＋ 画像を選ぶ<small>240 × 240 px　／　6色</small></button>
+<canvas id="screen" width="240" height="240" hidden></canvas></section>
+<input id="file" type="file" accept="image/*" hidden>
 <div id="edit" hidden>
-<div class="line tools"><button id="load">画像変更</button><button id="turn">↻ 90°</button><button id="fit">全体表示</button><button id="undo">元に戻す</button></div>
-<div class="line modes"><select aria-label="描画方式" id="mode"><option>カラー</option><option>ドット絵</option><option>白黒・QR</option></select>
-<select aria-label="調整値を適用" id="preset"><option value="">おすすめ設定</option><option>写真</option><option>イラスト</option><option>ドット絵</option><option>文字・ロゴ</option><option>QR</option></select></div>
+<div class="line"><button id="load">画像変更</button><button id="turn">↻ 90°</button><button id="fit">全体表示</button><select id="mode" aria-label="描画"><option>カラー</option><option>ドット絵</option><option>白黒</option></select></div>
 <div id="controls"></div>
-<div class="line tools"><button id="compare">押して元画像</button><button id="reset">初期化</button><button id="make">転送の準備</button></div></div>
+<div class="line"><button id="undo">↶ 元に戻す</button><button id="compare">押して比較</button><button id="reset">初期化</button></div>
+<button id="make" class="primary">転送の準備</button></div>
 <div id="error" role="status"></div>
-<div id="intro"><p>画像を指で移動、2本指で拡大・縮小。数値はタップで入力できます。</p><small>240 × 240 px 専用　·　画像処理は端末内で完結</small></div>
-<dialog id="prefs"><header><b>設定　v0.2</b><button>閉じる</button></header>
-<label>コピー後にNFC Toolsを起動<input type="checkbox" id="launch"></label>
-<small>「ショートカット」で「アプリを開く」→ NFC Tools を指定し、名前を「NFC起動」にします。自動で開かない場合はコピー後の起動ボタンを試してください。</small>
-<p>描画方式を変えても数値は保持。おすすめ設定は色の調整値だけを上書きします。白黒では彩度と網点は一時停止。QRは全体表示で余白を残してください。</p>
-<p>矢印は10刻み、長押しで連続調整。元に戻す操作は画像ごとに30回まで。初期化は構図も戻します。</p>
-<button id="update">更新を確認</button><p id="status" role="status"></p></dialog>
-<dialog id="historyBox"><header><b>コピー履歴</b><button id="selectBtn">選択</button><button>閉じる</button></header>
-<small>最新20件。新しい履歴には元画像も端末内に保存します。</small><button id="remove" hidden></button><div id="gallery"></div></dialog>
-<dialog id="transfer"><header><b>転送の準備</b><button>閉じる</button></header>
-<img id="preview" alt="転送画像"><p id="stats"></p><button id="resume">再編集</button>
+<dialog id="settings"><div class="line"><b>設定　v0.2.0</b><button data-close>閉じる</button></div>
+<label>コピー後にNFC Toolsを開く<input type="checkbox" id="auto"></label>
+<small>「NFC Toolsを開く」という名前のショートカットを作成後にオンにしてください。</small>
+<p>画像はドラッグで移動、2本指で拡大縮小。矢印は長押しで連続調整。明度は ± で符号を反転できます。白黒では彩度・網点を一時停止します。</p>
+<p>履歴には元画像も端末内に保存します。最新20件まで。大事な画像は別途保存してください。</p>
+<button id="check">更新を確認</button><button hidden id="apply">更新して再起動</button><p id="status" role="status"></p></dialog>
+<dialog id="historyBox"><div class="line"><b>コピー履歴</b><button id="choose">選択</button><button data-close>閉じる</button></div>
+<button id="remove" hidden>選択した履歴を削除</button><div id="gallery"></div></dialog>
+<dialog id="transfer"><div class="line"><b>転送の準備</b><button data-close>閉じる</button></div>
+<img id="preview" alt="転送画像"><p id="stats"></p>
 <button class="primary" id="copy">転送データをコピー</button>
-<div id="notice" role="status"></div><textarea id="fallback" readonly hidden aria-label="手動コピー"></textarea>
-<a href="shortcuts://run-shortcut?name=NFC%E8%B5%B7%E5%8B%95" id="openNFC" hidden>NFC Toolsを開く</a>
-<p class="line"><button id="md">MD書き出し</button><button id="png">PNG書き出し</button></p>
-<small>コピー成功時に履歴へ追加。共有では「ファイルに保存」で場所を選択してください。</small>
-<p>240×240・6色の実験済み機種専用。現在の表示を上書きします。</p>
-<small>NFC Tools → 上級者向けNFCコマンド → Data欄を空にして貼り付け → 末尾 F0:D4:85:00:00 を確認 → Send command。明滅中は位置を固定。QRは実機で読み取りを確認してください。</small></dialog>
-<script src="codec.js"></script><script src="colors.js"></script><script src="editor.js"></script><script src="history.js"></script><script src="export.js"></script><script src="updates.js"></script></html>
+<div id="notice" role="status"></div><textarea id="fallback" readonly hidden></textarea>
+<div class="line"><button id="md">MD共有</button><button id="png">PNG共有</button><button id="again" hidden>再編集</button></div>
+<a hidden id="download">ファイルをダウンロード</a>
+<p>240×240・6色の動作確認済み機種専用。表示を上書きします。</p>
+<small>NFC Tools の上級者向けNFCコマンドで Data を置き換え、末尾が F0:D4:85:00:00 まであるか確認。送信後は明滅が止まるまで位置を固定してください。</small></dialog>
+<script src="codec.js"></script><script src="colors.js"></script><script src="editor.js"></script><script src="history.js"></script><script src="output.js"></script></html>
