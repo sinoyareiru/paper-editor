@@ -4,6 +4,24 @@ const ranges={zoom:['拡大',1,800],sat:['彩度',0,220],light:['明度',-120,12
 const initial={zoom:100,sat:110,light:0,contrast:105,dots:65,x:0,y:0,turn:0,mode:0}
 let image,source,state={...initial},codes,comparing=false
 const stack=[]
+const smooth=$('smooth')
+let defaultSmooth=true
+try{defaultSmooth=smooth.checked=localStorage.getItem('smooth')!=='off'}catch{}
+smooth.onchange=()=>{
+ defaultSmooth=smooth.checked
+ if(image){remember();state.smooth=smooth.checked;draw()}
+ try{localStorage.setItem('smooth',smooth.checked?'on':'off')}catch{}
+}
+function restore(settings){
+ if(settings===initial)return {...initial,smooth:defaultSmooth}
+ if(settings.smooth!==undefined)return {...settings}
+ // 旧版ではドット絵と白黒は補間なし、白黒の網点は常に0。
+ return {...settings,smooth:settings.mode===0,mode:settings.mode===2?2:0,
+         dots:settings.mode===2?0:settings.dots}
+}
+document.addEventListener('selectstart',e=>{
+ if(e.target.closest?.('button,header,canvas'))e.preventDefault()
+})
 function remember(){
  stack.push({...state})
  if(stack.length>40)stack.shift()
@@ -11,9 +29,11 @@ function remember(){
 function draw(){
  if(!image)return
  $('undo').disabled=!stack.length
- $('mode').selectedIndex=state.mode
+ smooth.checked=state.smooth
+ $('mode').setAttribute('aria-pressed',String(state.mode===2))
+ $('modeLabel').textContent=state.mode===2?'白黒':'カラー'
  for(const [id,[,min,max]] of Object.entries(ranges)){
-  const locked=state.mode===2&&['sat','dots'].includes(id)
+  const locked=state.mode===2&&id==='sat'
   if(document.activeElement!==$(id))$(id).value=state[id]
   $(id).disabled=locked
   $(id+'less').disabled=locked||state[id]<=min
@@ -22,18 +42,18 @@ function draw(){
  const k=2.4*state.zoom/Math.min(image.width,image.height)
  ctx.fillStyle='white';ctx.fillRect(0,0,240,240)
  ctx.save();ctx.translate(120+state.x,120+state.y);ctx.rotate(state.turn*Math.PI/2)
- ctx.imageSmoothingEnabled=state.mode===0
+ ctx.imageSmoothingEnabled=state.smooth
  ctx.scale(k,k);ctx.drawImage(image,-image.width/2,-image.height/2);ctx.restore()
  const frame=ctx.getImageData(0,0,240,240)
  const mono=state.mode===2
- codes=reduce(frame,mono?0:state.sat,state.light,state.contrast,mono?0:state.dots,mono)
+ codes=reduce(frame,mono?0:state.sat,state.light,state.contrast,state.dots,mono)
  if(!comparing)ctx.putImageData(frame,0,0)
 }
 async function openImage(file,settings=initial){
  const url=URL.createObjectURL(file),img=new Image()
  try{
   img.src=url;await img.decode()
-  source=file;image=img;state={...settings};stack.length=0
+  source=file;image=img;state=restore(settings);stack.length=0
   $('pick').hidden=true;canvas.hidden=$('edit').hidden=false
   $('error').textContent='';draw()
  }catch{$('error').textContent='読み込めません。JPEGかPNGを試してください。'}
@@ -51,9 +71,12 @@ function hold(button,start,end){
  button.onpointerdown=e=>{
   e.preventDefault()
   if(document.activeElement instanceof HTMLInputElement)document.activeElement.blur()
+  if(down)return
   button.setPointerCapture(e.pointerId);down=true;start()
  }
  button.onpointerup=button.onlostpointercapture=button.onpointercancel=release
+ button.addEventListener('touchend',release)
+ button.addEventListener('touchcancel',release)
  button.oncontextmenu=e=>e.preventDefault()
  window.addEventListener('blur',release)
  document.addEventListener('visibilitychange',release)
@@ -86,7 +109,7 @@ for(const [id,[label]] of Object.entries(ranges)){
  field.onkeydown=e=>{if(e.key==='Enter')field.blur()}
 }
 $('minus').onclick=()=>{remember();state.light*=-1;draw()}
-$('mode').onchange=()=>{remember();state.mode=$('mode').selectedIndex;draw()}
+$('mode').onclick=()=>{remember();state.mode=state.mode===2?0:2;draw()}
 $('turn').onclick=()=>{
  remember();state.turn=(state.turn+1)%4
  const {x,y}=state;state.x=-y;state.y=x;draw()
@@ -95,7 +118,7 @@ $('fit').onclick=()=>{
  remember();state.x=state.y=0
  state.zoom=Math.max(1,Math.floor(100*Math.min(image.width,image.height)/Math.max(image.width,image.height)));draw()
 }
-$('reset').onclick=()=>{remember();state={...initial};draw()}
+
 $('undo').onclick=()=>{if(stack.length){state=stack.pop();draw()}}
 hold($('compare'),()=>{comparing=true;draw()},()=>{comparing=false;draw()})
 

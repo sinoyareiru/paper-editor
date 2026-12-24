@@ -1,5 +1,5 @@
 const prefix='epaper-'+self.registration.scope
-const version=prefix+'-0.2.0'
+const version=prefix+'-0.3.0'
 self.oninstall=e=>e.waitUntil(caches.open(version).then(c=>c.addAll(['./','index.html','codec.js','colors.js','editor.js','history.js','output.js','manifest.webmanifest','icon.png','icon192.png'])))
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==version).map(k=>caches.delete(k)))))
 self.onfetch=e=>{
