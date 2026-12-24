@@ -35,16 +35,20 @@ async function gallery(){
  const selected=new Set()
  let selecting=false
  function render(){
+  $('count').textContent=items.length+' / 20 件'
+  $('historyTitle').textContent=selecting?selected.size+'件選択中':'コピー履歴'
+  $('choose').hidden=!items.length
+  if(!items.length)selecting=false
   $('gallery').textContent=items.length?'':'履歴はまだありません'
   $('choose').textContent=selecting?'キャンセル':'選択'
   $('remove').hidden=!selecting
-  $('remove').disabled=!selected.size
+  lock($('remove'),!selected.size)
   $('remove').textContent=selected.size+'件を削除'
   for(const item of items){
    const b=document.createElement('button'),img=new Image()
    img.src=item.png
-   b.setAttribute('aria-pressed',selected.has(item.time))
-   b.append(img,(selected.has(item.time)?'✓ ':'')+new Date(item.time).toLocaleString('ja-JP'))
+   b.setAttribute('aria-pressed',String(selected.has(item.time)))
+   b.append(img,(selected.has(item.time)?'✓ ':'')+new Date(item.time).toLocaleString('ja-JP',{year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}))
    b.onclick=()=>{
     if(!selecting){$('historyBox').close();show(item);return}
     if(selected.has(item.time))selected.delete(item.time)
@@ -56,12 +60,13 @@ async function gallery(){
  }
  $('choose').onclick=()=>{selecting=!selecting;selected.clear();render()}
  $('remove').onclick=async()=>{
+  if(!selected.size)return
   if(!confirm(selected.size+'件の画像と編集情報を削除しますか？'))return
   try{
    items=await transaction(list=>list.filter(r=>!selected.has(r.time)))
    selecting=false;selected.clear();render()
   }catch{alert('削除できませんでした')}
  }
- render();$('historyBox').showModal()
+ render();$('historyBox').showModal();$('gallery').scrollTop=0
 }
 $('historyBtn').onclick=gallery

@@ -22,13 +22,21 @@ function restore(settings){
 document.addEventListener('selectstart',e=>{
  if(e.target.closest?.('button,header,canvas'))e.preventDefault()
 })
+// 操作対象を残したまま、限界に達した方向の変更だけを止める
+function lock(button,value){
+ button.blocked=value
+ button.setAttribute('aria-disabled',String(value))
+}
 function remember(){
+ comparing=false
  stack.push({...state})
  if(stack.length>40)stack.shift()
 }
 function draw(){
  if(!image)return
- $('undo').disabled=!stack.length
+ lock($('undo'),!stack.length)
+ $('stage').classList.toggle('original',comparing)
+ $('compare').setAttribute('aria-pressed',String(comparing))
  smooth.checked=state.smooth
  $('mode').setAttribute('aria-pressed',String(state.mode===2))
  $('modeLabel').textContent=state.mode===2?'白黒':'カラー'
@@ -36,8 +44,8 @@ function draw(){
   const locked=state.mode===2&&id==='sat'
   if(document.activeElement!==$(id))$(id).value=state[id]
   $(id).disabled=locked
-  $(id+'less').disabled=locked||state[id]<=min
-  $(id+'more').disabled=locked||state[id]>=max
+  lock($(id+'less'),locked||state[id]<=min)
+  lock($(id+'more'),locked||state[id]>=max)
  }
  const k=2.4*state.zoom/Math.min(image.width,image.height)
  ctx.fillStyle='white';ctx.fillRect(0,0,240,240)
@@ -53,7 +61,7 @@ async function openImage(file,settings=initial){
  const url=URL.createObjectURL(file),img=new Image()
  try{
   img.src=url;await img.decode()
-  source=file;image=img;state=restore(settings);stack.length=0
+  comparing=false;source=file;image=img;state=restore(settings);stack.length=0
   $('pick').hidden=true;canvas.hidden=$('edit').hidden=false
   $('error').textContent='';draw()
  }catch{$('error').textContent='読み込めません。JPEGかPNGを試してください。'}
@@ -68,10 +76,13 @@ const clamp=(id,n)=>Math.max(ranges[id][1],Math.min(ranges[id][2],Math.round(n))
 function hold(button,start,end){
  let down=false
  function release(){if(down){down=false;end()}}
+ button.addEventListener('touchstart',e=>{
+  if(e.cancelable)e.preventDefault()
+ },{passive:false})
  button.onpointerdown=e=>{
   e.preventDefault()
   if(document.activeElement instanceof HTMLInputElement)document.activeElement.blur()
-  if(down)return
+  if(down||button.blocked)return
   button.setPointerCapture(e.pointerId);down=true;start()
  }
  button.onpointerup=button.onlostpointercapture=button.onpointercancel=release
@@ -89,9 +100,9 @@ function repeat(id,dir,button){
  }
  hold(button,()=>{
   remember();step()
-  const tick=()=>{step();if(!button.disabled)timer=setTimeout(tick,110)};if(!button.disabled)timer=setTimeout(tick,400)
+  const tick=()=>{if(button.blocked)return;step();if(!button.blocked)timer=setTimeout(tick,110)};if(!button.blocked)timer=setTimeout(tick,400)
  },()=>clearTimeout(timer))
- button.onclick=e=>{if(e.detail===0&&e.pointerType!=='touch'){remember();step()}}
+ button.onclick=e=>{if(!button.blocked&&e.detail===0&&e.pointerType!=='touch'){remember();step()}}
 }
 for(const [id,[label]] of Object.entries(ranges)){
  const row=document.createElement('div')
@@ -119,8 +130,31 @@ $('fit').onclick=()=>{
  state.zoom=Math.max(1,Math.floor(100*Math.min(image.width,image.height)/Math.max(image.width,image.height)));draw()
 }
 
-$('undo').onclick=()=>{if(stack.length){state=stack.pop();draw()}}
-hold($('compare'),()=>{comparing=true;draw()},()=>{comparing=false;draw()})
+$('undo').onclick=()=>{if(stack.length){comparing=false;state=stack.pop();draw()}}
+const method=$('compareMethod'),compare=$('compare')
+try{method.value=localStorage.getItem('paper.compare')==='tap'?'tap':'hold'}catch{}
+function describeComparison(){
+ compare.setAttribute('aria-label',method.value==='tap'?'タップで元画像と比較':'押している間だけ元画像と比較')
+}
+describeComparison()
+method.onchange=()=>{
+ comparing=false;describeComparison();draw()
+ try{localStorage.setItem('paper.compare',method.value)}catch{}
+}
+function switchPreview(){
+ comparing=method.value==='tap'?!comparing:true
+ draw()
+}
+function finishPreview(){
+ if(method.value!=='tap'){comparing=false;draw()}
+}
+hold(compare,switchPreview,finishPreview)
+compare.onkeydown=e=>{
+ if(['Enter',' '].includes(e.key)){e.preventDefault();if(!e.repeat)switchPreview()}
+}
+compare.onkeyup=e=>{if(['Enter',' '].includes(e.key))finishPreview()}
+compare.onblur=finishPreview
+compare.onclick=e=>{if(e.detail===0&&!e.pointerType){comparing=!comparing;draw()}}
 
 // 2本の指の中点にある画素を固定して倍率を変える
 const fingers=new Map()
