@@ -1,0 +1,339 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>NFC通信テスト</title>
+<style>
+*{box-sizing:border-box}body{margin:0 auto;padding:20px 14px 60px;max-width:640px;background:#f4f7f6;color:#303e48;font:15px/1.6 system-ui,sans-serif}
+header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:8px}h1,h2,p{margin:0 0 10px}h1{font-size:21px;letter-spacing:.03em}h2{font-size:16px}small,.hint{color:#506763;font-size:13px}header small{letter-spacing:.1em}
+section{background:white;border:1px solid #e0e9e6;border-radius:19px;padding:15px;margin:13px 0}
+button,select,input,textarea,a{font:inherit;font-size:16px;color:#384752;background:white;border:1px solid #c8d8d4;border-radius:12px;padding:9px;max-width:100%;min-width:0;touch-action:manipulation}
+button,a{cursor:pointer;font-size:14px;font-weight:650;min-height:44px;text-decoration:none}
+button:active{opacity:.65}button:disabled{opacity:.52}
+input:not([type=checkbox]),select,textarea,.main{width:100%;display:block;margin-top:4px}
+input[type=checkbox]{width:20px;height:20px;vertical-align:middle;accent-color:#507e74}
+nav{background:#e1ebe8;border-radius:14px;padding:4px;gap:3px;position:sticky;top:0;z-index:2}
+nav button{flex:1;border:none;background:none}nav .on,.main{background:#4c545e;color:white;border:0}
+.main{font-size:16px;margin-top:12px;padding:13px}.row>*{flex:1;min-width:0}
+canvas{width:100%;max-width:152px;display:block;image-rendering:pixelated;margin:auto;border-radius:6px;outline:1px solid #c8d8d4}
+label,summary{display:block;font-size:14px;margin:10px 0 4px;font-weight:600}summary{cursor:pointer;color:#35685e}
+summary:before{content:'＋  '}details[open]>summary:before{content:'−  '}
+.note{background:#eaf3f0;border-radius:12px;color:#275d51;padding:11px;margin:10px 0;white-space:pre-line;overflow-wrap:anywhere;font-size:14px}
+.warn{color:#82480f;background:#fff3dd}.note:empty,[hidden]{display:none!important}
+textarea{font:16px monospace;resize:vertical}#stats{font-variant-numeric:tabular-nums}
+article{border-top:1px solid #dce7e4;padding:12px 0;overflow-wrap:anywhere}article button{float:right}a{display:inline-block}details p{font-size:14px}#sym label{display:inline-block;margin:4px}
+</style>
+<header><h1>NFC通信テスト</h1><small>240 × 240　/　6色</small></header>
+<nav><button class="on">命令を作る</button><button>ログ診断</button><button>記録</button></nav>
+<main>
+<section><h2>① 試す内容</h2>
+<select id="mode" aria-label="検証方法">
+<option value="read">読み取りだけ</option><option value="write">画像を送る｜通常</option><option value="probe">画像を送る＋状態確認 1回</option><option value="refresh">再描画のみ｜実験用</option></select>
+<div id="reads"><label>読み取り内容<select id="read"><option>機器情報 1回</option><option>状態確認 1回</option><option>状態確認 16回（連続）</option></select></label></div>
+<div id="images" hidden><label>固定のテスト画像<select id="pattern"></select></label>
+<div id="importbox" hidden><label>本体でコピーした転送命令を貼る<textarea id="src" rows="3" spellcheck="false"></textarea></label><small>このアプリ系列のD3圧縮データと通常のD4だけを受け付けます。</small></div>
+<div class="row" style="margin:15px 0"><div><canvas width="240" height="240" id="pic"></canvas></div><small id="info"></small></div></div>
+<div class="note" id="desc"></div><div id="stats"></div>
+<label id="ackline" hidden><input type="checkbox" id="ack"> 対象のキーホルダーを確認。表示の変更を許可</label>
+<button id="copy" class="main">命令をコピー</button>
+<div class="note" id="feedback" role="status"></div>
+<textarea rows="3" id="manual" hidden readonly aria-label="手動コピー"></textarea><button id="done" hidden>手動コピーした命令を照合用に記録</button>
+<label><input type="checkbox" id="launch"> コピー後にNFC Toolsを開く</label>
+<small>既存の「NFC Toolsを開く」ショートカットを使います。</small>
+</section>
+<section><h2>② NFC Tools で送信</h2>
+<p>上級者向けNFCコマンドで前のログを消し、Data欄を丸ごと置き換えます。末尾を確認して送信。明滅中は位置を固定してください。</p>
+<p>送信後に今回のログだけをコピーして、ここに戻ります。</p>
+<button id="go">ログ診断へ →</button>
+<details><summary>最初の比較方法</summary>
+<p>まず通常の6色帯で、普段の位置と少しずらした位置を比べます。次に良かった位置で、通常と状態確認付きを比較。毎回、変える条件は1つだけ。更新中は動かさず、次の試行で置き直します。</p>
+<p>このページは命令作成と結果の整理を行います。電波、送信間隔、終了時刻は制御できません。成功率は手入力した表示結果を使います。</p></details></section>
+</main>
+<main hidden>
+<section><h2>送った命令と応答を照合</h2><div id="target" class="hint"></div>
+<label>今回のログ<textarea id="log" rows="5" placeholder=">> F0 D3 …&#10;<< OK [90 00]" spellcheck="false" autocomplete="off"></textarea></label>
+<div class="row"><button id="clear">ログを消去</button><button id="forget">照合元を解除</button></div>
+<div class="note" id="report" role="status"></div>
+<small>送信行と応答行を順番に対応させます。件数不足だけでは命令の実行有無は確定できません。貼ったログ自体は保存しません。</small></section>
+<section><h2>実物の状態を記録</h2>
+<label>見た目<select id="result"><option>未確認</option><option>正常</option><option>異常あり</option><option>表示変化なし</option></select></label>
+<div id="sym"></div>
+<div class="row"><label>明滅<select id="flash"><option>不明</option><option>最後まで</option><option>途中停止</option><option>開始せず</option></select></label><label>秒数（任意）<input id="sec" type="number" min="0" max="999" inputmode="numeric"></label></div>
+<div class="row"><label>ケース<select id="cover"><option>あり</option><option>なし</option><option>不明</option></select></label><label>置き方<select id="place"><option>画面上向き</option><option>画面下向き</option><option>上端</option><option>その他</option></select></label></div>
+<label>位置・条件<input id="pos" maxlength="40" placeholder="例　背面左上、基準から右へ3mm"></label>
+<button id="record" class="main">この結果を保存</button><div id="msg" role="status"></div>
+</section></main>
+<main hidden><section><h2>試行記録</h2><small>このブラウザ内の最新100件。正常数／判定済み件数で表示します。未確認・読み取りは集計外です。</small>
+<div class="note" id="summary"></div><button id="export">記録をコピー</button><div id="emsg"></div><textarea id="out" readonly hidden rows="3" aria-label="記録のコピー"></textarea><div id="list"></div></section></main>
+<small>NFC LAB　1.0　·　独立版　／　本体の編集履歴には触れません。照合用の直近1件と試行記録は端末内に保存します。</small>
+<script>
+'use strict'
+const $=id=>document.getElementById(id), D4='F0:D4:85:00:00', DE='F0:DE:00:00:01', D1='00:D1:00:00:00'
+const palette=['#181a25','#f7f6ef','#f9d225','#cf3126',null,'#2659b2','#31954d']
+const names=['6色帯','全白','全黒','全緑','全青','市松','縦横の線','4領域','本体の命令を使用']
+const colors=[0,1,3,2,6,5]
+function pattern(k){
+ const raw=[]
+ function pixel(x,y){
+  return [colors[Math.floor(y/40)],1,0,6,5,((x>>3)+(y>>3))%2,Math.floor((y<120?x:y)/4)%2,[3,6,5,2][Math.floor(y/60)]][k]
+ }
+ for(let y=0;y<240;y++)for(let x=239;x>0;x-=2)raw.push(pixel(x,y)*16+pixel(x-1,y))
+ return raw
+}
+// LZO1X　4バイト以上の先頭とM3参照
+function compress(a){
+ const z=[],seen=new Map()
+ let start=0
+ function ext(n){while(n>255){z.push(0);n-=255}z.push(n)}
+ function literal(end){
+  const n=end-start
+  if(!n)return
+  if(!start&&n<=238)z.push(n+17)
+  else if(n<=3)z[z.length-2]|=n
+  else if(n<=18)z.push(n-3)
+  else{z.push(0);ext(n-18)}
+  z.push(...a.slice(start,end))
+ }
+ for(let i=0;i+4<a.length;){
+  const key=a.slice(i,i+5).join(','),hits=seen.get(key)||[]
+  let best=4,d
+  if(i>=4)for(let j=hits.length-1;j>=0;j--){
+   let k=5;while(i+k<a.length&&a[i+k]===a[hits[j]+k])k++
+   if(k>best){best=k;d=i-hits[j]-1;if(i+k===a.length)break}
+  }
+  hits.push(i);seen.set(key,hits)
+  if(d===undefined){i++;continue}
+  literal(i)
+  if(best>33){z.push(32);ext(best-33)}else z.push(30+best)
+  z.push((d&63)*4,d>>6)
+  for(let pos=i+1;pos<i+best;pos++){
+   const sub=a.slice(pos,pos+5).join(','),pool=seen.get(sub)||[]
+   pool.push(pos);seen.set(sub,pool)
+  }
+  i+=best;start=i
+ }
+ literal(a.length);return z.concat(17,0,0)
+}
+const hex=a=>a.map(v=>v.toString(16).padStart(2,'0')).join(':').toUpperCase()
+function encode(a){
+ const list=[]
+ for(let i=0;i<16;i++){
+  const r=i>>2,j=i%4,s=r*7200+j*2000,b=compress(a.slice(s,s+(j===3?1200:2000)))
+  for(let k=0;k<b.length;k+=250){
+   const p=b.slice(k,k+250)
+   list.push(hex([240,211,r,+(k+250>=b.length),p.length+2,j,k/250,...p]))
+  }
+ }
+ return list
+}
+function check(ok){if(!ok)throw Error('画像データの形式・順番・長さを確認できません。')}
+function unpack(z,len){
+ let i=0,a=[]
+ function read(){check(i<z.length);return z[i++]}
+ function ext(base){let n;while(!(n=read()))base+=255;return base+n}
+ function lit(n){check(n<=len-a.length);while(n--)a.push(read())}
+ let t=read()
+ lit(t>17?t-17:t?t+3:ext(18))
+ while(true){
+  t=read()
+  if(t===17){check(read()===0&&read()===0&&i===z.length&&a.length===len);return a}
+  if(t<16){lit(t?t+3:ext(18));t=read();if(t===17){check(read()===0&&read()===0&&i===z.length&&a.length===len);return a}check(t>=32)}
+  check(t>=32&&t<=63)
+  let n=t===32?ext(33):t-30
+  const lo=read(),dist=1+(lo>>2)+read()*64
+  check(dist<=a.length&&a.length+n<=len)
+  while(n--)a.push(a[a.length-dist])
+  lit(lo&3)
+ }
+}
+function decode(list){
+ let raw=[],i=0,k=0,z=[]
+ check(list.length<=160)
+ for(const s of list){
+  check(i<16&&/^(?:[A-F0-9]{2}:){7,256}[A-F0-9]{2}$/.test(s))
+  const a=s.split(':').map(v=>parseInt(v,16))
+  check(a[0]===240&&a[1]===211&&a[2]===(i>>2)&&a[3]<=1&&a[4]===a.length-5&&a[5]===i%4&&a[6]===k++)
+  z.push(...a.slice(7));check(z.length<=2200)
+  if(a[3]){raw.push(...unpack(z,i%4===3?1200:2000));i++;z=[];k=0}
+ }
+ check(i===16&&raw.every(b=>palette[b>>4]&&palette[b&15]))
+ return raw
+}
+function analyze(str,ref){
+ const tx=[],rx=[],lines=[]
+ let unknown=0
+ for(const row of str.toUpperCase().split(/[\r\n]+/)){
+  const s=row.replace(/[\s:]/g,'')
+  if(!s)continue
+  if(/^>>(?:[0-9A-F]{2})+$/.test(s))tx.push(s.slice(2).match(/../g).join(':'))
+  else{
+   const m=s.match(/^<<(?:OK)?((?:[A-F0-9]{2})*)\[([A-F0-9]{4})\]$/)
+   if(m)rx.push({v:m[1],sw:m[2]})
+   else unknown++
+  }
+ }
+ const expected=ref?ref.text.split(','):[]
+ const same=!!ref&&tx.join(',')===ref.text
+ const aligned=tx.length>0&&tx.length===rx.length&&!unknown
+ let warning=!aligned||!!ref&&!same
+ const d=tx.filter(s=>s.startsWith('F0:D3:'))
+ const d4=tx.filter(s=>s.startsWith('F0:D4:'))
+ const status=sw=>({'9000':'命令受理','68CB':'更新タイムアウトの疑い','68CA':'低電圧の疑い','698A':'低電圧の疑い','6985':'実行条件未成立の可能性','6451':'設定エラーの可能性'}[sw]||'意味未確認')
+ lines.push('送信行 '+tx.length+' ／ 応答 '+rx.length+' ／ 9000 が '+rx.filter(r=>r.sw==='9000').length+'件')
+ if(ref){
+  let first=0;while(first<tx.length&&tx[first]===expected[first])first++
+  lines.push(same?'コピーした全命令と一致':'コピー元と不一致（'+(first+1)+'件目から要確認）')
+ }else lines.push('照合元なし')
+ if(d.length){
+  try{decode(d);lines.push('D3 '+d.length+'件から28,800バイト復元') }
+  catch{warning=true;lines.push('D3の欠落・順序・形式を要確認')}
+  if(!d4.length){warning=true;lines.push('更新命令の送信行なし')}
+ }
+ if(!aligned&&same&&tx.at(-1)===DE&&tx.at(-2)===D4&&rx.length===tx.length-1)lines.push('最後のDEへの応答は確認できません。途中の応答が欠けた可能性もあります。')
+ if(!aligned)lines.push('件数差または未認識行（'+unknown+'行）。応答と命令の対応は未確定。')
+ let d4sw='',de=[],bad=[]
+ rx.forEach(({v,sw},i)=>{
+  const cmd=aligned?tx[i]:''
+  if(sw!=='9000'){warning=true;bad.push((i+1)+'件目 '+sw+' '+status(sw))}
+  if(cmd.startsWith('F0:D4:')){d4sw=sw;lines.push('D4 更新　'+sw+' '+status(sw))}
+  if(cmd===DE)de.push(sw==='9000'?(v==='01'?'01':v==='00'?'00':'不明'):sw)
+ })
+ if(bad.length)lines.push('注意　'+bad.slice(0,3).join('／'))
+ if(de.length)lines.push('DE 状態　'+de.slice(0,16).join(' → ')+'\n00は待機、01は処理中の候補。更新前にも01が出ます。')
+ if(d4.length)lines.push('表示の完了は目視で確認。自動再送はしません。')
+ return {text:lines.join('\n'),warning,same,d4sw,read:!!tx.length&&tx.every(s=>s===D1||s===DE)}
+}
+const storageKey='nfcLabV1.'
+function load(key,alt){try{return JSON.parse(localStorage.getItem(storageKey+key))??alt}catch{return alt}}
+function save(key,v){try{localStorage.setItem(storageKey+key,JSON.stringify(v));return true}catch{return false}}
+let current=null,last=load('last',null),rows=load('records',[])
+const value=id=>$(id).value
+const selected=id=>$(id).selectedOptions[0].textContent
+function paint(raw){
+ const ctx=$('pic').getContext('2d')
+ raw.forEach((v,i)=>{
+  const x=239-i%120*2,y=Math.floor(i/120)
+  ctx.fillStyle=palette[v>>4];ctx.fillRect(x,y,1,1)
+  ctx.fillStyle=palette[v&15];ctx.fillRect(x-1,y,1,1)
+ })
+}
+function ready(){
+ $('copy').disabled=!current||current.mode!=='read'&&!$('ack').checked
+}
+function build(){
+ const mode=value('mode'),read=mode==='read',img=mode==='write'||mode==='probe',k=$('pattern').selectedIndex
+ $('images').hidden=!img;$('reads').hidden=!read;$('importbox').hidden=k!==8
+ $('ackline').hidden=read;$('ack').checked=false
+ $('feedback').textContent=$('stats').textContent=$('info').textContent=''
+ $('manual').hidden=$('done').hidden=$('pic').hidden=true
+ $('desc').className='note'+(read?'':' warn')
+ $('desc').textContent={
+  read:'画像を更新しません。16回の照会は間隔指定なし。更新中の給電テストにはなりません。',
+  write:'通常の更新待ち方式。今の表示を上書きします。',
+  probe:'通常と同じ画像・更新命令の直後にDEを1回追加。表示を上書きします。待ち時間の延長や復旧は保証しません。',
+  refresh:'実験用。画像を送らずD4だけを実行します。残っているデータは不明で、別画像や壊れた表示になる可能性があります。対象画像の送信に欠落があった場合は使わないでください。'
+ }[mode]
+ current=null
+ try{
+  let list=[],name=selected('mode')
+  if(read) {list=[[D1],[DE],Array(16).fill(DE)][$('read').selectedIndex];name=selected('read')}
+  if(img){
+   if(k===8){
+    const input=value('src').trim().toUpperCase()
+    if(!input){ready();return}
+    check(input.length<120000)
+    list=input.split(',');check(list.pop()===D4)
+   }else list=encode(pattern(k))
+   const raw=decode(list)
+   paint(raw);$('pic').hidden=false
+   $('info').textContent='展開確認済み　240 × 240\n画像命令 '+list.length+'件'
+   name+='・'+names[k];if(k===8){let id=0;for(const v of raw)id=(Math.imul(id,31)+v)>>>0;name+=' #'+id.toString(16)}
+  }
+  if(!read)list.push(D4)
+  if(mode==='probe')list.push(DE)
+  const text=list.join(',')
+  current={text,name,mode}
+  $('stats').textContent=text.length.toLocaleString()+'文字 ／ '+list.length+'命令　末尾 '+list.at(-1)
+ }catch(e){$('feedback').textContent=e.message}
+ ready()
+}
+function remember(item){
+ last=item
+ $('feedback').textContent=save('last',item)?'照合元を保存しました。':'照合元はこの画面を開いている間だけ有効です。'
+ $('log').value='';$('result').selectedIndex=$('flash').selectedIndex=0;$('sec').value=''
+ for(const box of $('sym').querySelectorAll('input'))box.checked=false
+ $('ack').checked=false;ready();diagnose()
+}
+function diagnose(){
+ $('target').textContent=last?'照合元　'+last.name+'（'+last.text.length+'字）':'照合元なし。過去のログも診断できます。'
+ const r=value('log').trim()?analyze(value('log'),last):null
+ $('report').textContent=r?r.text:''
+ $('report').className='note'+(r&&r.warning?' warn':'')
+ $('msg').textContent=''
+ return r
+}
+function tab(i){
+ document.querySelectorAll('main').forEach((m,j)=>m.hidden=i!==j)
+ document.querySelectorAll('nav button').forEach((b,j)=>b.className=i===j?'on':'')
+ if(i===2)render()
+ window.scrollTo(0,0)
+}
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>tab(i))
+for(const name of names)$('pattern').add(new Option(name))
+for(const name of ['ネガ状','変色','緑→黄','白い縦線','残像']){
+ const label=document.createElement('label'),box=document.createElement('input')
+ box.type='checkbox';box.value=name;label.append(box,name);$('sym').append(label)
+}
+for(const id of ['mode','pattern','read'])$(id).onchange=build
+$('src').oninput=build;$('ack').onchange=ready
+$('copy').onclick=async()=>{
+ const item=current
+ if(!item||$('copy').disabled)return
+ if(item.mode==='refresh'&&!confirm('画像データを送らず再描画を試しますか？'))return
+ $('copy').disabled=true
+ try{await navigator.clipboard.writeText(item.text)}
+ catch{
+  if(item!==current)return
+  $('manual').hidden=$('done').hidden=false;$('manual').value=item.text;$('manual').select()
+  $('feedback').textContent='下の欄をすべて選択してコピーしてください。';ready();return
+ }
+ remember(item);$('feedback').textContent='コピーしました。'+$('feedback').textContent
+ if($('launch').checked)location.href='shortcuts://run-shortcut?name='+encodeURIComponent('NFC Toolsを開く')
+}
+$('done').onclick=()=>{remember(current);$('manual').hidden=$('done').hidden=true}
+$('go').onclick=()=>tab(1)
+$('log').oninput=diagnose
+$('clear').onclick=()=>{$('log').value='';diagnose()}
+$('forget').onclick=()=>{last=null;save('last',null);diagnose()}
+$('record').onclick=()=>{
+ const r=diagnose(),result=selected('result'),sym=[...$('sym').querySelectorAll('input:checked')].map(b=>b.value)
+ if(!r&&!last){$('msg').textContent='命令をコピーするかログを貼ってください。';return}
+ if(sym.length&&result==='正常'){$('msg').textContent='症状がある場合は表示結果を見直してください。';return}
+ if(!r&&!confirm('ログなしで直近のコピーについて記録しますか？'))return
+ const match=last&&(!r||r.same)
+ const row={date:new Date().toLocaleString('ja-JP'),name:match?last.name:'照合なし',read:r?r.read:last.mode==='read',status:r?r.d4sw:'',diagnosis:r?r.text:'ログ未入力',result,sym:sym.join('・'),flash:selected('flash'),sec:value('sec'),cover:selected('cover'),place:selected('place'),pos:value('pos').trim()}
+ const next=[row,...rows].slice(0,100)
+ if(!save('records',next)){$('msg').textContent='保存できません。端末の空き容量や設定を確認してください。';return}
+ rows=next;$('log').value='';$('result').selectedIndex=$('flash').selectedIndex=0;$('sec').value='';for(const box of $('sym').querySelectorAll('input'))box.checked=false;diagnose();tab(2)
+}
+function format(r){return [r.date,r.name,r.result,r.sym,r.flash,r.sec?r.sec+'秒':'','ケース'+r.cover,r.place,r.pos].filter(Boolean).join(' ／ ')}
+function render(){
+ $('out').hidden=true;$('emsg').textContent='';$('list').replaceChildren()
+ const groups=new Map()
+ rows.forEach((r,i)=>{
+  if(!r.read&&r.result!=='未確認'){
+   const key=[r.name,r.place,'ケース'+r.cover,r.pos,r.status].filter(Boolean).join('・')
+   let g=groups.get(key)||[0,0];g[1]++;if(r.result==='正常')g[0]++;groups.set(key,g)
+  }
+  const el=document.createElement('article'),b=document.createElement('button'),d=document.createElement('details'),t=document.createElement('summary'),p=document.createElement('div')
+  b.textContent='削除';b.onclick=()=>{if(confirm('この記録を削除しますか？')){const a=rows.filter((_,j)=>j!==i);if(save('records',a)){rows=a;render()}else alert('削除できませんでした')}}
+  t.textContent='診断内容';p.className='note';p.textContent=r.diagnosis;d.append(t,p);el.append(b,format(r),d);$('list').append(el)
+ })
+ $('summary').textContent=[rows.length+'件を保存',...[...groups].map(([k,g])=>k+'　'+g[0]+' / '+g[1])].join('\n')
+ $('export').disabled=!rows.length
+}
+$('export').onclick=async()=>{
+ const s=rows.map(r=>format(r)+'\n'+r.diagnosis).join('\n\n')
+ try{await navigator.clipboard.writeText(s);$('emsg').textContent='記録をコピーしました'}
+ catch{$('out').hidden=false;$('out').value=s;$('out').select()}
+}
+build();diagnose()
+</script></html>
