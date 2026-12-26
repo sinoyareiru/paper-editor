@@ -94,11 +94,12 @@ dialog button{min-height:44px}
 <dialog id="settings"><div class="line"><b>設定</b><button data-close aria-label="閉じる"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
 <section class="panel"><label>比較の操作<select id="compareMethod"><option value="hold">長押し</option><option value="tap">タップ切替</option></select></label>
 <small>タップ式ではもう一度押すと変換後に戻ります。調整を始めると比較を終了します。</small></section>
+<section class="panel" id="enginePanel" hidden><label>この画像に案Cを使う<input type="checkbox" id="useC"></label><small>新しい画像はオン。旧履歴は元の方式で開きます。カラーの網点65が比較室の案C、0で拡散なし。白黒は従来通りです。</small></section>
 <section class="panel"><label>画像の補間<input type="checkbox" id="smooth" checked></label><small>写真はオン、ドット絵はオフがおすすめ。編集中の画像と次の画像に適用します。</small><label>コピー後にNFC Toolsを開く<input type="checkbox" id="auto"></label>
 <small>「NFC Toolsを開く」という名前のショートカットを作成後にオンにしてください。</small>
 </section><details><summary>使い方と履歴について</summary><p>画像はドラッグで移動、2本指で拡大縮小。矢印は長押しで連続調整。明度は ± で符号を反転できます。白黒では彩度のみ停止。QRコードには網点0・補間オフを推奨します。</p>
 <p>履歴には元画像も端末内に保存します。最新20件まで。大事な画像は別途保存してください。</p>
-</details><div class="line"><b>v0.3.1</b><button id="check"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 9a8.5 8.5 0 1 0 0 7M20 3v6h-6"/></svg>更新を確認</button></div><button hidden id="apply">更新して再起動</button><p id="status" role="status"></p></dialog>
+</details><div class="line"><b>v0.4.0</b><button id="check"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 9a8.5 8.5 0 1 0 0 7M20 3v6h-6"/></svg>更新を確認</button></div><button hidden id="apply">更新して再起動</button><p id="status" role="status"></p></dialog>
 <dialog id="historyBox"><div class="line"><button id="choose">選択</button><b id="historyTitle">コピー履歴</b><button data-close aria-label="閉じる"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>
 <small id="count"></small><div id="gallery"></div><button id="remove" hidden>選択した履歴を削除</button></dialog>
 <dialog id="transfer"><div class="line"><b>転送の準備</b><button data-close aria-label="閉じる"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M5 5l14 14M5 19 19 5"/></svg></button></div>

@@ -1,9 +1,15 @@
 const $=id=>document.getElementById(id)
 const canvas=$('screen'),ctx=canvas.getContext('2d',{willReadFrequently:true})
 const ranges={zoom:['拡大',1,800],sat:['彩度',0,220],light:['明度',-120,120],contrast:['対比',0,200],dots:['網点',0,100]}
-const initial={zoom:100,sat:110,light:0,contrast:105,dots:65,x:0,y:0,turn:0,mode:0}
+const initial={engine:"C",zoom:100,sat:110,light:0,contrast:105,dots:65,x:0,y:0,turn:0,mode:0}
 let image,source,state={...initial},codes,comparing=false
 const stack=[]
+$('useC').onchange=()=>{
+ if(!image)return
+ remember()
+ state.engine=$('useC').checked?'C':'legacy'
+ draw()
+}
 const smooth=$('smooth')
 let defaultSmooth=true
 try{defaultSmooth=smooth.checked=localStorage.getItem('smooth')!=='off'}catch{}
@@ -37,6 +43,9 @@ function draw(){
  lock($('undo'),!stack.length)
  $('stage').classList.toggle('original',comparing)
  $('compare').setAttribute('aria-pressed',String(comparing))
+ $('enginePanel').hidden=false
+ $('useC').checked=state.engine==='C'
+ $('useC').disabled=state.mode===2
  smooth.checked=state.smooth
  $('mode').setAttribute('aria-pressed',String(state.mode===2))
  $('modeLabel').textContent=state.mode===2?'白黒':'カラー'
@@ -51,10 +60,18 @@ function draw(){
  ctx.fillStyle='white';ctx.fillRect(0,0,240,240)
  ctx.save();ctx.translate(120+state.x,120+state.y);ctx.rotate(state.turn*Math.PI/2)
  ctx.imageSmoothingEnabled=state.smooth
- ctx.scale(k,k);ctx.drawImage(image,-image.width/2,-image.height/2);ctx.restore()
+ if(state.engine==='C'&&state.mode!==2){
+  ctx.imageSmoothingQuality='high'
+  const ratio=(240/Math.min(image.width,image.height))*(state.zoom/100)
+  const w=image.width*ratio,h=image.height*ratio
+  ctx.drawImage(image,-w/2,-h/2,w,h)
+ }else{
+  ctx.scale(k,k);ctx.drawImage(image,-image.width/2,-image.height/2)
+ }
+ ctx.restore()
  const frame=ctx.getImageData(0,0,240,240)
  const mono=state.mode===2
- codes=reduce(frame,mono?0:state.sat,state.light,state.contrast,state.dots,mono)
+ codes=state.engine==="C"&&!mono?reduceC(frame,state):reduce(frame,mono?0:state.sat,state.light,state.contrast,state.dots,mono)
  if(!comparing)ctx.putImageData(frame,0,0)
 }
 async function openImage(file,settings=initial){
