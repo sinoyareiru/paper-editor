@@ -38,8 +38,7 @@ function remember(){
  stack.push({...state})
  if(stack.length>40)stack.shift()
 }
-function draw(){
- if(!image)return
+function syncControls(){
  lock($('undo'),!stack.length)
  $('stage').classList.toggle('original',comparing)
  $('compare').setAttribute('aria-pressed',String(comparing))
@@ -56,22 +55,31 @@ function draw(){
   lock($(id+'less'),locked||state[id]<=min)
   lock($(id+'more'),locked||state[id]>=max)
  }
- const k=2.4*state.zoom/Math.min(image.width,image.height)
+}
+
+// 描画とパラメータ欄の更新を分離。旧履歴では従来の縮小処理を維持。
+function draw(){
+ if(!image)return
+ syncControls()
+ const mono=state.mode===2
+ const useC=state.engine==='C' && !mono
  ctx.fillStyle='white';ctx.fillRect(0,0,240,240)
  ctx.save();ctx.translate(120+state.x,120+state.y);ctx.rotate(state.turn*Math.PI/2)
  ctx.imageSmoothingEnabled=state.smooth
- if(state.engine==='C'&&state.mode!==2){
+ if(useC){
   ctx.imageSmoothingQuality='high'
   const ratio=(240/Math.min(image.width,image.height))*(state.zoom/100)
   const w=image.width*ratio,h=image.height*ratio
   ctx.drawImage(image,-w/2,-h/2,w,h)
  }else{
+  const k=2.4*state.zoom/Math.min(image.width,image.height)
   ctx.scale(k,k);ctx.drawImage(image,-image.width/2,-image.height/2)
  }
  ctx.restore()
  const frame=ctx.getImageData(0,0,240,240)
- const mono=state.mode===2
- codes=state.engine==="C"&&!mono?reduceC(frame,state):reduce(frame,mono?0:state.sat,state.light,state.contrast,state.dots,mono)
+ codes=useC
+  ? reduceC(frame,state)
+  : reduce(frame,mono?0:state.sat,state.light,state.contrast,state.dots,mono)
  if(!comparing)ctx.putImageData(frame,0,0)
 }
 async function openImage(file,settings=initial){
@@ -109,33 +117,83 @@ function hold(button,start,end){
  window.addEventListener('blur',release)
  document.addEventListener('visibilitychange',release)
 }
-function repeat(id,dir,button){
- let timer
- function step(){
-  const round=dir>0?Math.floor:Math.ceil
-  state[id]=clamp(id,(round(state[id]/10)+dir)*10);draw()
- }
- hold(button,()=>{
-  remember();step()
-  const tick=()=>{if(button.blocked)return;step();if(!button.blocked)timer=setTimeout(tick,110)};if(!button.blocked)timer=setTimeout(tick,400)
- },()=>clearTimeout(timer))
- button.onclick=e=>{if(!button.blocked&&e.detail===0&&e.pointerType!=='touch'){remember();step()}}
+// 1回押すと次の10刻みへ進む。長押し全体を1操作として記録。
+function repeat(id, direction, button) {
+  const round = direction > 0 ? Math.floor : Math.ceil
+  let timer
+
+  function step() {
+    const next = (round(state[id] / 10) + direction) * 10
+    state[id] = clamp(id, next)
+    draw()
+  }
+
+  function tick() {
+    if (button.blocked) return
+    step()
+    if (!button.blocked) timer = setTimeout(tick, 110)
+  }
+
+  hold(button, () => {
+    remember()
+    step()
+    if (!button.blocked) timer = setTimeout(tick, 400)
+  }, () => clearTimeout(timer))
+
+  // キーボードや読み上げ機能からのクリックにも対応。
+  button.onclick = event => {
+    if (button.blocked || event.detail !== 0 || event.pointerType === 'touch') return
+    remember()
+    step()
+  }
 }
-for(const [id,[label]] of Object.entries(ranges)){
- const row=document.createElement('div')
- row.innerHTML='<span>'+label+(id==='light'?'':' %')+'</span>'+(id==='light'?'<button id="minus">±</button>':'<span></span>')+
- '<button id="'+id+'less" aria-label="'+label+'を下げる">‹</button><input inputmode="numeric" enterkeyhint="done" id="'+id+'" aria-label="'+label+'"><button id="'+id+'more" aria-label="'+label+'を上げる">›</button>'
- $('controls').append(row)
- repeat(id,-1,$(id+'less'));repeat(id,1,$(id+'more'))
- const field=$(id)
- field.onfocus=()=>{remember();field.select()}
- field.oninput=()=>{if(/^-?\d+$/.test(field.value)){state[id]=clamp(id,+field.value);draw()}}
- field.onblur=()=>{
-  if(!/^-?\d+$/.test(field.value)&&stack.length)state[id]=stack.at(-1)[id]
-  field.value=state[id];draw()
- }
- field.onkeydown=e=>{if(e.key==='Enter')field.blur()}
+
+function bindNumberField(id) {
+  const field = $(id)
+  let original, changed
+  const valid = () => /^-?\d+$/.test(field.value)
+
+  field.onfocus = () => {
+    original = state[id]
+    changed = false
+    field.select()
+  }
+  field.oninput = () => {
+    if (!valid()) return
+    const next = clamp(id, Number(field.value))
+    if (next === state[id]) return
+    if (!changed) remember()
+    changed = true
+    state[id] = next
+    draw()
+  }
+  field.onblur = () => {
+    if (!valid() && changed) state[id] = original
+    field.value = state[id]
+    draw()
+  }
+  field.onkeydown = event => {
+    if (event.key === 'Enter') field.blur()
+  }
 }
+
+function addControl(id, label) {
+  const row = document.createElement('div')
+  const sign = id === 'light'
+    ? '<button id="minus" aria-label="明度の符号を反転">±</button>'
+    : '<span></span>'
+  row.innerHTML = `
+    <span>${label}</span>${sign}
+    <button id="${id}less" aria-label="${label}を下げる">‹</button>
+    <input id="${id}" inputmode="numeric" enterkeyhint="done" aria-label="${label}">
+    <button id="${id}more" aria-label="${label}を上げる">›</button>`
+  $('controls').append(row)
+  repeat(id, -1, $(id+'less'))
+  repeat(id, 1, $(id+'more'))
+  bindNumberField(id)
+}
+for (const [id, [label]] of Object.entries(ranges)) addControl(id, label)
+
 $('minus').onclick=()=>{remember();state.light*=-1;draw()}
 $('mode').onclick=()=>{remember();state.mode=state.mode===2?0:2;draw()}
 $('turn').onclick=()=>{
@@ -173,27 +231,52 @@ compare.onkeyup=e=>{if(['Enter',' '].includes(e.key))finishPreview()}
 compare.onblur=finishPreview
 compare.onclick=e=>{if(e.detail===0&&!e.pointerType){comparing=!comparing;draw()}}
 
-// 2本の指の中点にある画素を固定して倍率を変える
-const fingers=new Map()
-let base
-function gesture(){
- const [a,b=a]=fingers.values(),r=canvas.getBoundingClientRect()
- return {x:((a.x+b.x)/2-r.left)*240/r.width-120,y:((a.y+b.y)/2-r.top)*240/r.height-120,
- distance:Math.hypot(a.x-b.x,a.y-b.y)||1,before:{...state}}
+// 画像上のタップでは何もしない。位置・倍率が変わった時だけ履歴を1件作る。
+const fingers = new Map()
+let base, gestureChanged
+
+function gesture() {
+  const [first, second = first] = fingers.values()
+  const rect = canvas.getBoundingClientRect()
+  return {
+    x: ((first.x + second.x) / 2 - rect.left) * 240 / rect.width - 120,
+    y: ((first.y + second.y) / 2 - rect.top) * 240 / rect.height - 120,
+    distance: Math.hypot(first.x - second.x, first.y - second.y) || 1
+  }
 }
-canvas.onpointerdown=e=>{
- if(fingers.size>=2)return
- if(!fingers.size)remember()
- canvas.setPointerCapture(e.pointerId);fingers.set(e.pointerId,e);base=gesture()
+
+function resetGestureBase() {
+  base = { ...gesture(), before: { ...state } }
 }
-canvas.onpointermove=e=>{
- if(!fingers.has(e.pointerId))return
- fingers.set(e.pointerId,e)
- const g=gesture(),s=base.before
- state.zoom=clamp('zoom',s.zoom*g.distance/base.distance)
- for(const axis of ['x','y'])state[axis]=g[axis]+(s[axis]-base[axis])*state.zoom/s.zoom
- draw()
+
+canvas.onpointerdown = event => {
+  if (fingers.size >= 2) return
+  if (!fingers.size) gestureChanged = false
+  canvas.setPointerCapture(event.pointerId)
+  fingers.set(event.pointerId, event)
+  resetGestureBase()
 }
-canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=e=>{
- fingers.delete(e.pointerId);if(fingers.size)base=gesture()
+
+canvas.onpointermove = event => {
+  if (!fingers.has(event.pointerId)) return
+  fingers.set(event.pointerId, event)
+  const current = gesture()
+  const start = base.before
+  const zoom = clamp('zoom', start.zoom * current.distance / base.distance)
+  // 指の中点にある画素を固定したまま拡大・縮小する。
+  const scale = zoom / start.zoom
+  const x = current.x + (start.x - base.x) * scale
+  const y = current.y + (start.y - base.y) * scale
+  if (zoom === state.zoom && x === state.x && y === state.y) return
+  if (!gestureChanged) remember()
+  gestureChanged = true
+  Object.assign(state, { zoom, x, y })
+  draw()
 }
+
+function endGesture(event) {
+  if (fingers.delete(event.pointerId) && fingers.size) resetGestureBase()
+}
+canvas.onpointerup = endGesture
+canvas.onpointercancel = endGesture
+canvas.onlostpointercapture = endGesture
