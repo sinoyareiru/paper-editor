@@ -145,38 +145,69 @@ function editRests() {
     row(panel, fmt(r.from) + " 〜 " + fmt(r.to), () => edit(r));
 }
 function editSymptoms() {
-  const panel = dialog("体調項目", "非表示にしても過去の記録は残ります。");
-  const name = input(panel, "追加する名前", "text", "");
-  function change(fn) {
-    if (commit((s) => fn(s.settings))) editSymptoms();
-  }
-  row(panel, "追加", () => {
-    const value = name.value.trim();
-    if (value && !state.settings.symptoms.includes(value)) change((p) => p.symptoms.push(value));
-  });
-  state.settings.symptoms.forEach((v, i) => {
-    const line = element("div", v, "line"),
-      buttons = element("div");
-    for (const j of [i - 1, i + 1])
-      if (state.settings.symptoms[j])
-        buttons.append(
-          button(j < i ? "↑" : "↓", () =>
-            change((p) => {
-              [p.symptoms[i], p.symptoms[j]] = [p.symptoms[j], p.symptoms[i]];
-            }),
-          ),
-        );
-    const hide = state.settings.hidden.includes(v);
-    buttons.append(
-      button(hide ? "再表示" : "隠す", () =>
-        change((p) => {
-          p.hidden = hide ? p.hidden.filter((x) => x !== v) : [...p.hidden, v];
-        }),
-      ),
+  const panel = dialog(
+    "体調項目",
+    "項目を選んで順番や表示を変更できます。取り消し線は非表示です。過去の記録は残ります。",
+  );
+  const addBar = element("div", "", "line symptom-add");
+  const name = element("input");
+  name.type = "text";
+  name.placeholder = "追加する名前";
+  name.setAttribute("aria-label", name.placeholder);
+  const list = element("div", "", "symptom-list");
+  const tools = element("div", "", "symptom-tools");
+  function render(selected) {
+    const { symptoms, hidden } = state.settings;
+    list.replaceChildren();
+    tools.replaceChildren();
+    for (const value of symptoms) {
+      const chip = button(value, () => render(value));
+      chip.classList.toggle("inactive", hidden.includes(value));
+      chip.setAttribute("aria-pressed", value === selected);
+      list.append(chip);
+    }
+    const i = symptoms.indexOf(selected);
+    if (i < 0) return;
+    for (const j of [i - 1, i + 1]) {
+      const move = button(j < i ? "↑ 前へ" : "↓ 後ろへ", () => {
+        if (
+          commit(({ settings: { symptoms: items } }) => {
+            [items[i], items[j]] = [items[j], items[i]];
+          })
+        )
+          render(selected);
+      });
+      move.disabled = j < 0 || j >= symptoms.length;
+      tools.append(move);
+    }
+    const hide = hidden.includes(selected);
+    tools.append(
+      button(hide ? "再表示" : "非表示", () => {
+        if (
+          commit(({ settings }) => {
+            settings.hidden = hide ? hidden.filter((x) => x !== selected) : [...hidden, selected];
+          })
+        )
+          render(selected);
+      }),
     );
-    line.append(buttons);
-    panel.append(line);
-  });
+  }
+  addBar.append(
+    name,
+    button("＋ 追加", () => {
+      const value = name.value.trim();
+      if (!value) return;
+      if (
+        !state.settings.symptoms.includes(value) &&
+        !commit(({ settings }) => settings.symptoms.push(value))
+      )
+        return;
+      name.value = "";
+      render(value);
+    }),
+  );
+  panel.append(addBar, list, tools);
+  render(state.settings.symptoms[0]);
 }
 function download(asCSV) {
   const blob = new Blob([asCSV ? "\uFEFF" + csv(state) : JSON.stringify(state, null, 2)], {

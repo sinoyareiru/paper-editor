@@ -1,5 +1,5 @@
 const key = "flex-" + self.registration.scope + "-";
-const cacheName = key + "0.1.0";
+const cacheName = key + "0.1.1";
 const files = [
   "./",
   "./index.html",
@@ -17,7 +17,11 @@ const files = [
   "./screens.js",
 ];
 self.addEventListener("install", (e) =>
-  e.waitUntil(caches.open(cacheName).then((c) => c.addAll(files))),
+  e.waitUntil(
+    caches
+      .open(cacheName)
+      .then((c) => c.addAll(files.map((url) => new Request(url, { cache: "reload" })))),
+  ),
 );
 self.addEventListener("activate", (e) =>
   e.waitUntil(

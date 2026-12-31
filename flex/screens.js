@@ -331,9 +331,12 @@ function extraView() {
 }
 function openEditor(d) {
   if (d > today || current === "edit") return;
-  fields.date.max = today;
-  editing = d;
   origin = current;
+  loadEditorDay(d);
+}
+function loadEditorDay(d) {
+  fields.target.max = fields.date.max = today;
+  editing = d;
   draft = structuredClone(get(d));
   fields.target.value = d;
   for (const k of ["status", "date", "time", "memo"]) fields[k].value = draft[k];
@@ -358,6 +361,23 @@ function openEditor(d) {
   go("edit");
 }
 function initEditor() {
+  fields.target.onchange = () => {
+    const d = fields.target.value;
+    if (
+      !dateOK(d) ||
+      d > today ||
+      d === editing ||
+      (dirty() && !confirm("未保存の変更を破棄して、" + fmt(d) + " の記録を開きますか？"))
+    ) {
+      fields.target.value = editing;
+      return;
+    }
+    if (origin === "month") {
+      selected = d;
+      month = d.slice(0, 7);
+    }
+    loadEditorDay(d);
+  };
   fields.date.required = false;
   fields.date.max = today;
   fields.status.onchange = () => {

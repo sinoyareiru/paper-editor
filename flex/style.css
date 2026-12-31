@@ -41,7 +41,7 @@ main {
   background: var(--paper);
   border-radius: 23px;
   padding: var(--gap);
-  min-height: 625px;
+  flex: 1;
 }
 header,
 label,
@@ -70,14 +70,11 @@ h2 {
 }
 small,
 .hint,
-footer,
 output {
   font-size: 13px;
   color: var(--muted);
 }
-footer {
-  padding: 14px 19px;
-}
+
 .hint {
   margin: 10px 0;
   line-height: 1.6;
@@ -109,7 +106,9 @@ input {
   font-size: 16px;
 }
 input[type="checkbox"] {
+  -webkit-appearance: none;
   appearance: none;
+  transition: background-color 0.2s ease;
   vertical-align: middle;
   width: 44px;
   height: 26px;
@@ -122,6 +121,7 @@ input[type="checkbox"]:checked {
   background: #ad3c65;
 }
 input[type="checkbox"]:before {
+  transition: transform 0.22s cubic-bezier(0.22, 0.75, 0.25, 1);
   display: block;
   content: "";
   width: 20px;
@@ -130,7 +130,7 @@ input[type="checkbox"]:before {
   background: var(--paper);
 }
 input:checked:before {
-  margin-left: auto;
+  transform: translateX(18px);
 }
 #dateNote {
   color: var(--dark);
@@ -156,10 +156,7 @@ input:checked:before {
   color: var(--dark);
   box-shadow: inset 0 0 0 1px #9a7eb9;
 }
-#chips [aria-pressed="true"]:before {
-  content: "✓ ";
-  font-family: sans-serif;
-}
+
 .memo {
   display: block;
 }
@@ -267,7 +264,6 @@ dialog p {
 }
 main {
   border-radius: 20px 20px 0 0;
-  min-height: 580px;
 }
 nav {
   display: flex;
@@ -471,11 +467,7 @@ button.line {
   font-size: 16px;
   background: var(--paper);
 }
-.value.fixed {
-  background: transparent;
-  color: var(--ink);
-}
-.value:not(.fixed):after {
+.value:after {
   content: "";
   border: solid #79599e;
   border-width: 0 1.5px 1.5px 0;
@@ -532,7 +524,9 @@ button.line {
   padding: 10px;
 }
 body {
-  padding-bottom: env(safe-area-inset-bottom);
+  display: flex;
+  flex-direction: column;
+  min-height: 100dvh;
 }
 #setup input,
 #panel input,
@@ -677,4 +671,284 @@ summary {
 #pack button {
   user-select: none;
   -webkit-touch-callout: none;
+}
+
+/* Keep the native caret and selection only in editable text. */
+html,
+body,
+body * {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  user-select: none;
+}
+textarea,
+input:is([type="text"], [type="number"], :not([type])) {
+  -webkit-touch-callout: default;
+  -webkit-user-select: text;
+  user-select: text;
+}
+html {
+  -webkit-text-size-adjust: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  input[type="checkbox"],
+  input[type="checkbox"]:before {
+    transition: none;
+  }
+}
+#prefs input[type="number"] {
+  width: 24%;
+}
+.backup {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  padding: 10px 12px;
+}
+.backup h2 {
+  font-size: 16px;
+  margin: 0;
+}
+.backup button {
+  grid-column: 2;
+  grid-row: 1/3;
+  background: var(--paper);
+  border-radius: 12px;
+  padding-inline: 10px;
+}
+#settings header,
+#edit header {
+  margin-bottom: 8px;
+}
+#prefs h2 {
+  font-size: 16px;
+  margin: 10px 0 0;
+}
+#prefs .line,
+#prefs button.line {
+  min-height: clamp(45px, 6.3dvh, 52px);
+}
+#entry .hero {
+  padding-block: 7px;
+}
+#entry .hero label,
+#entry .line {
+  min-height: 49px;
+}
+.symptoms {
+  margin: 8px 0;
+}
+#chips {
+  gap: 5px;
+  margin-top: 5px;
+}
+#chips button {
+  padding: 0 9px;
+  min-height: clamp(32px, 4.8dvh, 40px);
+}
+#chips [aria-pressed="true"] {
+  background: var(--purple);
+  color: white;
+}
+.memo textarea {
+  display: block;
+  margin-top: 4px;
+  padding: 6px 10px;
+  height: clamp(48px, 7.5dvh, 76px);
+}
+#entry .primary {
+  margin-top: 8px;
+  min-height: 46px;
+}
+#extras .line {
+  display: flex;
+  padding: 0;
+  min-height: 44px;
+}
+#extras button.line {
+  color: var(--dark);
+  font-size: 14px;
+}
+#detail {
+  padding: 8px 12px;
+  line-height: 1.5;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+#detail p {
+  grid-column: 1/-1;
+  grid-row: 2;
+  padding: 0 0 5px;
+}
+#detail button.line {
+  grid-column: 2;
+  grid-row: 1;
+  color: var(--dark);
+  border: 0;
+  min-height: 44px;
+}
+@media (max-height: 810px) {
+  main {
+    padding-block: 10px;
+  }
+  header {
+    margin-bottom: 8px;
+  }
+  .grid {
+    margin: 8px 0 12px;
+  }
+  #calendar {
+    row-gap: 3px;
+  }
+  #calendar button {
+    height: clamp(46px, 6.8dvh, 54px);
+  }
+  #calendar .marks {
+    margin-top: 3px;
+  }
+  .legend {
+    margin-bottom: 8px;
+  }
+  #home .line {
+    min-height: 46px;
+  }
+  #state {
+    margin-top: 10px;
+  }
+  #take {
+    margin: 7px 0;
+  }
+  #dayCard {
+    padding-block: 8px;
+  }
+  #alert,
+  #stock.warn {
+    margin: 3px 0;
+  }
+  #initial .line {
+    min-height: 46px;
+  }
+}
+@media (max-height: 700px) {
+  main {
+    padding-block: 6px;
+  }
+  #settings header,
+  #edit header {
+    margin-bottom: 4px;
+  }
+  #prefs h2 {
+    margin-top: 5px;
+  }
+  #chips button {
+    min-height: 32px;
+    padding-inline: 7px;
+  }
+  #entry .hero label,
+  #entry .line {
+    min-height: 46px;
+  }
+  .symptoms {
+    margin: 4px 0;
+  }
+  #pack {
+    row-gap: 8px;
+  }
+  nav {
+    padding-block: 4px max(5px, env(safe-area-inset-bottom));
+  }
+}
+#setup .hint {
+  margin: 4px 0;
+  line-height: 1.45;
+}
+#setup .primary {
+  margin-top: 6px;
+  min-height: 44px;
+}
+#setup .grid {
+  margin: 4px 0;
+  row-gap: 1px;
+}
+#setup .pick button {
+  min-height: 40px;
+}
+#setup input[type="number"] {
+  width: 25%;
+}
+#restoreFirst {
+  min-height: 44px;
+}
+#panel:has(.symptom-list, .pick) {
+  max-height: 60dvh;
+}
+.symptom-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-block: 10px;
+}
+.symptom-list button {
+  min-height: 36px;
+  border-radius: 18px;
+  background: #f6f4f8;
+  padding-inline: 10px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.symptom-list button[aria-pressed="true"] {
+  background: var(--purple);
+  color: white;
+}
+.symptom-list .inactive {
+  text-decoration: line-through;
+}
+.symptom-tools {
+  display: flex;
+  justify-content: space-between;
+}
+.symptom-tools button:disabled {
+  opacity: 0.4;
+}
+.symptom-add input {
+  flex: 1;
+  min-width: 0;
+}
+#panel .symptom-add input {
+  max-width: 100%;
+  text-align: left;
+}
+#panel .pick {
+  margin-block: 6px;
+  row-gap: 1px;
+}
+#panel .pick button {
+  min-height: 40px;
+}
+@media (max-height: 700px) {
+  #setup .pick button {
+    height: 34px;
+    min-height: 34px;
+  }
+  #setup .line {
+    min-height: 44px;
+  }
+  #setup .hint {
+    margin-block: 2px;
+  }
+}
+#chips [aria-pressed="true"],
+.symptom-list button[aria-pressed="true"] {
+  box-shadow:
+    inset 0 0 0 1px var(--purple),
+    inset 0 0 0 2px var(--paper);
+}
+#history > details > summary {
+  min-height: 44px;
+  padding-block: 6px;
+}
+#history > details:not([open]) > summary {
+  padding-block: 4px;
 }
