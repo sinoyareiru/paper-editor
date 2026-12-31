@@ -1,0 +1,24 @@
+:root {
+  --ink: #36313e;
+  --purple: #79599e;
+  --dark: #664582;
+  --soft: #f2edfa;
+  --line: #eae5ef;
+  --muted: #665e71;
+  --paper: #ffffff;
+  --rose: #a63e61;
+  --alert: #ad3c65;
+  --stock-bg: #fff0f4;
+  --stock-border: #dc86a4;
+  --stock-ink: #422434;
+  --pause: #eeecf2;
+  --pause-now: #595268;
+  --stripe: #e1dce9;
+  --pill: #f9d3dc;
+  --edge: #c68f9f;
+  --sheet-date: clamp(11px, 3.2vw, 13px);
+  --icon: 17px;
+  --radius: 18px;
+  --base: 15px;
+  --gap: 18px;
+}
